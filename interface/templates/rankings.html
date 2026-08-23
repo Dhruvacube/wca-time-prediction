@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="section-eyebrow periwinkle">FUTURE RANKINGS</div>
+
+<div style="margin-bottom: 20px; border: 1px solid black; padding: 15px; background: white;">
+    <form method="POST" action="{{ url_for('rankings') }}">
+        <div style="margin-bottom: 10px;">
+            <label for="event" class="text-h3">Event:</label><br>
+            <select name="event" id="event" class="text-input" style="width: auto;">
+                {% for event in events %}
+                <option value="{{ event.id }}" {% if event_name == event.id %}selected{% endif %}>{{ event.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label class="text-h3">Time Horizon:</label><br>
+            <input type="radio" name="horizon" value="1mo" id="h_1mo" {% if horizon_date == '1mo' or not horizon_date %}checked{% endif %}> <label for="h_1mo">1 Month</label>
+            <input type="radio" name="horizon" value="3mo" id="h_3mo" {% if horizon_date == '3mo' %}checked{% endif %}> <label for="h_3mo">3 Months</label>
+            <input type="radio" name="horizon" value="6mo" id="h_6mo" {% if horizon_date == '6mo' %}checked{% endif %}> <label for="h_6mo">6 Months</label>
+            <input type="radio" name="horizon" value="1yr" id="h_1yr" {% if horizon_date == '1yr' %}checked{% endif %}> <label for="h_1yr">1 Year</label>
+            <br>
+            <label for="custom_date" style="margin-top: 5px; display: inline-block;">Custom Date:</label>
+            <input type="date" name="custom_date" id="custom_date" class="text-input" style="width: auto;" value="{{ horizon_date if '-' in (horizon_date or '') else '' }}">
+        </div>
+        
+        <button type="submit" class="btn-primary">PREDICT RANKINGS</button>
+    </form>
+</div>
+
+{% if predictions is not none %}
+    {% if predictions|length > 0 %}
+    <h2 class="text-h2">Predicted Rankings for {{ event_name }} — {{ horizon_date }}</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Rank</th>
+                <th>Competitor</th>
+                <th>Country</th>
+                <th>Predicted Time</th>
+                <th>Current Rank</th>
+                <th>Confidence Range</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pred in predictions %}
+            <tr>
+                <td>{{ pred.rank }}</td>
+                <td>{{ pred.name }}</td>
+                <td>{{ pred.country }}</td>
+                <td>{{ pred.predicted_time | format_time }}</td>
+                <td>{{ pred.current_rank }}</td>
+                <td>{{ pred.confidence_range }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="ribbon-card ribbon-card--peach">
+        <div class="ribbon-card-title">NOTICE</div>
+        <div class="ribbon-card-body">
+            <p>Models not yet trained. Run <code>python train.py</code> first.</p>
+        </div>
+    </div>
+    {% endif %}
+{% endif %}
+{% endblock %}

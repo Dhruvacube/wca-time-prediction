@@ -1,0 +1,40 @@
+paths:
+  data_dir: "training/wcadata"
+  models_dir: "training/models"
+  state_file: "training/wcadata/state.json"
+  database: "training/wcadata/wca.duckdb"
+
+data:
+  permalink_file: "training/wcadata/permalink.txt"
+  api_export_url: "https://www.worldcubeassociation.org/api/v0/export/public"
+  api_person_url: "https://www.worldcubeassociation.org/api/v0/persons"
+  max_snapshots: 2
+  skip_tables:
+    - "scrambles"
+    - "result_attempts"
+    - "championships"
+    - "eligible_country_iso2s_for_championship"
+
+model:
+  min_results_for_arima: 5
+  min_results_for_prediction: 3
+  active_competitor_window_days: 730
+  train_val_split_months: 6
+  gru:
+    hidden_size: 64
+    num_layers: 2
+    dropout: 0.2
+    sequence_length: 20
+    batch_size: 256
+    epochs: 50
+    learning_rate: 0.001
+  lgbm:
+    num_leaves: 31
+    learning_rate: 0.05
+    n_estimators: 500
+    device: "auto"
+
+interface:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false

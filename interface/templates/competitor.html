@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="section-eyebrow sage">COMPETITOR PROFILE</div>
+
+<div style="margin-bottom: 20px; border: 1px solid black; padding: 15px; background: white;">
+    <form method="POST" action="{{ url_for('competitor') }}" id="search-form">
+        <label for="wca_id" class="text-h3">Competitor Lookup:</label><br>
+        <input type="text" name="wca_id" id="wca_id" class="text-input" style="width: 80%; margin-top: 5px; margin-bottom: 10px;" placeholder="Enter WCA ID or profile URL (e.g. 2015PARK36)" required>
+        <br>
+        <button type="submit" id="submit-btn" class="btn-primary">LOOK UP COMPETITOR</button>
+        <span id="loading-spinner" style="display: none; margin-left: 10px;">Loading...</span>
+    </form>
+</div>
+
+{% if error %}
+<div class="cta-block-red">
+    {% if error == 'not_found' %}
+    Competitor not found. The WCA ID '{{ wca_id }}' does not exist.
+    {% elif error == 'network_error' %}
+    Could not reach WCA to verify this competitor. Please check your connection.
+    {% elif error == 'no_data' %}
+    Competitor found but has no results in the current data snapshot.
+    {% else %}
+    An error occurred: {{ error }}
+    {% endif %}
+</div>
+{% endif %}
+
+{% if profile %}
+<div class="section-eyebrow olive" style="margin-top: 30px;">
+    {{ profile.name }} | {{ profile.country }} | {{ profile.wca_id }}
+</div>
+
+{% for event in profile.events %}
+<div class="ribbon-card ribbon-card--sky">
+    <div class="ribbon-card-title">{{ event.name }}</div>
+    <div class="ribbon-card-body">
+        <p><strong>Trajectory:</strong> {{ event.trajectory_symbol }} {{ event.trajectory_text }} (Slope: {{ event.trajectory_slope }})</p>
+        <p><strong>Predicted Next Best:</strong> {{ event.prediction.best | format_time }} (Range: {{ event.prediction.range }})</p>
+        <p><strong>Current World Rank:</strong> {{ event.current_rank.world }} | <strong>Country Rank:</strong> {{ event.current_rank.country }}</p>
+        
+        {% if event.milestones %}
+        <p><strong>Milestones:</strong></p>
+        <ul>
+            {% for m in event.milestones %}
+            <li>{{ m }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+</div>
+
+<h3 class="text-h3">Recent History</h3>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Competition</th>
+            <th>Best</th>
+            <th>Average</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for result in event.history[:10] %}
+        <tr>
+            <td>{{ result.date }}</td>
+            <td>{{ result.competition }}</td>
+            <td>{{ result.best | format_time }}</td>
+            <td>{{ result.average | format_time }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endfor %}
+
+{% endif %}
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="section-eyebrow olive">WCA TIME PREDICTION</div>
+
+<div class="cta-block-red">
+    Predict future speedcubing performance using machine learning. Analyze rankings, find future champions, and track competitor trajectories.
+</div>
+
+<div class="grid-container">
+    <div class="grid-item">
+        <div class="ribbon-card ribbon-card--periwinkle">
+            <div class="ribbon-card-title">FUTURE RANKINGS</div>
+            <div class="ribbon-card-body">
+                <p>Predict future leaderboards for any WCA event at any time horizon. See who's on track for the top.</p>
+                <a href="{{ url_for('rankings') }}" class="btn-primary" style="display: inline-block; text-decoration: none;">VIEW RANKINGS &raquo;</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="grid-item">
+        <div class="ribbon-card ribbon-card--salmon">
+            <div class="ribbon-card-title">WHO WILL BE #1</div>
+            <div class="ribbon-card-body">
+                <p>For every event category, see the model's predicted top-ranked competitors with confidence scores.</p>
+                <a href="{{ url_for('top_predictions') }}" class="btn-primary" style="display: inline-block; text-decoration: none;">SEE PREDICTIONS &raquo;</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="grid-item">
+        <div class="ribbon-card ribbon-card--sage">
+            <div class="ribbon-card-title">COMPETITOR PROFILE</div>
+            <div class="ribbon-card-body">
+                <p>Enter any WCA ID or profile URL to see historical trends, predicted times, and trajectory analysis.</p>
+                <a href="{{ url_for('competitor') }}" class="btn-primary" style="display: inline-block; text-decoration: none;">LOOK UP &raquo;</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

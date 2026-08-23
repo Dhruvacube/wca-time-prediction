@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="section-eyebrow salmon">WHO WILL BE #1</div>
+
+<div style="margin-bottom: 20px;">
+    <form method="GET" action="{{ url_for('top_predictions') }}">
+        <label for="horizon" class="text-h3">Time Horizon:</label>
+        <select name="horizon" id="horizon" class="text-input" style="width: auto;" onchange="this.form.submit()">
+            <option value="1mo">1 Month</option>
+            <option value="3mo" selected>3 Months</option>
+            <option value="6mo">6 Months</option>
+            <option value="1yr">1 Year</option>
+        </select>
+    </form>
+</div>
+
+{% if events|length > 0 %}
+<div class="grid-container">
+    {% set colors = ['olive', 'sage', 'salmon', 'peach', 'lime', 'sky', 'steel', 'periwinkle'] %}
+    {% for event in events %}
+    <div class="grid-item">
+        <div class="ribbon-card ribbon-card--{{ colors[loop.index0 % colors|length] }}">
+            <div class="ribbon-card-title">{{ event.name }}</div>
+            <div class="ribbon-card-body">
+                {% if event.prediction %}
+                <p><strong>Predicted #1:</strong> {{ event.prediction.name }}</p>
+                <p><strong>Predicted Time:</strong> {{ event.prediction.time | format_time }}</p>
+                <p><strong>Confidence:</strong> {{ event.prediction.confidence }}%</p>
+                {% else %}
+                <p>Predictions not available for this event yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="ribbon-card ribbon-card--peach">
+    <div class="ribbon-card-title">NOTICE</div>
+    <div class="ribbon-card-body">
+        <p>Models not yet trained or no data available. Run <code>python train.py</code> first.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

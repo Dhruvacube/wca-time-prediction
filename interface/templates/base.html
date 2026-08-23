@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WCA PREDICTIONS</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div id="refresh-banner" class="refresh-banner">
+        <span id="refresh-status-text">New WCA data is available. Update now?</span>
+        <button id="refresh-accept-btn" class="btn-primary">Yes, Update</button>
+        <button id="refresh-decline-btn" class="btn-secondary">No</button>
+    </div>
+    
+    <div class="page-frame">
+        <div class="top-banner">
+            <div>
+                <h1 class="top-banner-title">WCA PREDICTIONS</h1>
+                <p class="top-banner-subtitle">PREDICT THE FUTURE OF SPEEDCUBING. ONLINE.</p>
+                <div class="top-banner-nav">
+                    <a href="{{ url_for('home') }}">HOME</a> | 
+                    <a href="{{ url_for('rankings') }}">RANKINGS</a> | 
+                    <a href="{{ url_for('top_predictions') }}">TOP PREDICTIONS</a> | 
+                    <a href="{{ url_for('competitor') }}">COMPETITOR LOOKUP</a>
+                </div>
+            </div>
+            <div class="top-banner-right">
+                DATA SNAPSHOT:<br>
+                <strong>{{ data_date }}</strong>
+            </div>
+        </div>
+        
+        <div class="content-area">
+            {% block content %}{% endblock %}
+        </div>
+        
+        <div class="footer-band">
+            <div>
+                <a href="{{ url_for('home') }}">HOME</a> &middot; 
+                <a href="{{ url_for('rankings') }}">RANKINGS</a> &middot; 
+                <a href="{{ url_for('top_predictions') }}">TOP PREDICTIONS</a> &middot; 
+                <a href="{{ url_for('competitor') }}">COMPETITOR LOOKUP</a>
+            </div>
+            <div style="margin-top: 10px;">
+                Based on WCA results data as of {{ data_date }}
+                <br>
+                Results data &copy; World Cube Association
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
