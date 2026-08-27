@@ -36,6 +36,7 @@ class FeatureEngineer:
         # Calculate rolling features per person and event
         grouped = df.groupby(['person_id', 'event_id'])
         
+        logger.info("    -> Calculating rolling means & standard deviations...")
         df['rolling_mean_3'] = grouped['best'].transform(lambda x: x.rolling(3, min_periods=1).mean())
         df['rolling_mean_5'] = grouped['best'].transform(lambda x: x.rolling(5, min_periods=1).mean())
         df['rolling_mean_10'] = grouped['best'].transform(lambda x: x.rolling(10, min_periods=1).mean())
@@ -43,6 +44,7 @@ class FeatureEngineer:
         df['rolling_std_3'] = grouped['best'].transform(lambda x: x.rolling(3, min_periods=1).std())
         df['rolling_std_5'] = grouped['best'].transform(lambda x: x.rolling(5, min_periods=1).std())
         
+        logger.info("    -> Calculating improvement trajectory (linear regression)...")
         def calculate_slope(series: pd.Series) -> float:
             if len(series) < 2:
                 return np.nan
@@ -51,6 +53,7 @@ class FeatureEngineer:
             
         df['improvement_rate'] = grouped['best'].transform(lambda x: x.rolling(5, min_periods=2).apply(calculate_slope, raw=False))
         
+        logger.info("    -> Calculating competition frequency (90-day window)...")
         def comp_freq(dates: pd.Series) -> list:
             freqs = []
             for i, d in enumerate(dates):
@@ -61,6 +64,7 @@ class FeatureEngineer:
         df['comp_frequency'] = grouped['competition_date'].transform(comp_freq)
         df['total_comps'] = grouped.cumcount() + 1
         
+        logger.info("    -> Calculating personal best deltas...")
         df['days_since_last'] = grouped['competition_date'].diff().dt.days
         df['days_since_last'] = df['days_since_last'].fillna(0)
         
@@ -72,6 +76,7 @@ class FeatureEngineer:
         if 'average' in df.columns:
             df['avg_best_ratio'] = np.where(df['average'] > 0, df['average'] / df['best'], np.nan)
         
+        logger.info("    -> Cleaning up missing values...")
         # Drop rows with NaN features (due to rolling windows requiring history)
         df = df.dropna(subset=['rolling_std_3', 'improvement_rate'])
         

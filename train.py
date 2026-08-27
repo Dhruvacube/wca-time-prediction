@@ -199,7 +199,8 @@ def main():
     if len(val_sample) > 2000:
         val_sample = val_sample.sample(2000, random_state=42)
 
-    for _, row in val_sample.iterrows():
+    from tqdm import tqdm
+    for _, row in tqdm(val_sample.iterrows(), total=len(val_sample), desc="Collecting Val Preds"):
         pid = row["person_id"]
         eid = row["event_id"]
         actual = row["best"]

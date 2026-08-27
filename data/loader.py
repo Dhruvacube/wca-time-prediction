@@ -86,14 +86,14 @@ class WCADataLoader:
                 return f.read().strip()
         return None
 
-    def get_db_connection(self) -> duckdb.DuckDBPyConnection:
+    def get_db_connection(self, read_only: bool = True) -> duckdb.DuckDBPyConnection:
         """
         Returns a connection to the DuckDB database.
 
         Returns:
             duckdb.DuckDBPyConnection: Database connection.
         """
-        return duckdb.connect(str(self.db_path))
+        return duckdb.connect(str(self.db_path), read_only=read_only)
 
     def check_new_exports(self) -> Optional[Dict[str, str]]:
         """
@@ -182,7 +182,7 @@ class WCADataLoader:
             with zipfile.ZipFile(zip_path, "r") as zf:
                 zf.extractall(extract_dir)
 
-            conn = self.get_db_connection()
+            conn = self.get_db_connection(read_only=False)
 
             for table in self.tables_to_ingest:
                 tsv_file = extract_dir / f"WCA_export_{table}.tsv"

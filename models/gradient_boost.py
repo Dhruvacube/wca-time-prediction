@@ -49,11 +49,12 @@ class GradientBoostPredictor:
             'objective': 'regression',
             'metric': 'rmse',
             'device_type': self.device,
-            'verbose': -1
+            'verbose': 1
         }
         params.update(self.lgbm_config.get('params', {}))
         
         # Train BEST model
+        logger.info("Starting LightGBM training for 'best' times...")
         train_data_best = lgb.Dataset(train_df[feature_cols], label=train_df['best'])
         val_data_best = lgb.Dataset(val_df[feature_cols], label=val_df['best'], reference=train_data_best)
         
@@ -61,7 +62,10 @@ class GradientBoostPredictor:
             params,
             train_data_best,
             valid_sets=[val_data_best],
-            callbacks=[lgb.early_stopping(stopping_rounds=10)]
+            callbacks=[
+                lgb.early_stopping(stopping_rounds=10),
+                lgb.log_evaluation(period=5)
+            ]
         )
         
         # Train AVERAGE model
@@ -69,6 +73,7 @@ class GradientBoostPredictor:
             train_avg = train_df[train_df['average'] > 0]
             val_avg = val_df[val_df['average'] > 0]
             if not train_avg.empty and not val_avg.empty:
+                logger.info("Starting LightGBM training for 'average' times...")
                 train_data_avg = lgb.Dataset(train_avg[feature_cols], label=train_avg['average'])
                 val_data_avg = lgb.Dataset(val_avg[feature_cols], label=val_avg['average'], reference=train_data_avg)
                 
@@ -76,7 +81,10 @@ class GradientBoostPredictor:
                     params,
                     train_data_avg,
                     valid_sets=[val_data_avg],
-                    callbacks=[lgb.early_stopping(stopping_rounds=10)]
+                    callbacks=[
+                        lgb.early_stopping(stopping_rounds=10),
+                        lgb.log_evaluation(period=5)
+                    ]
                 )
             
     def predict(self, features_df: pd.DataFrame) -> pd.DataFrame:
