@@ -28,13 +28,9 @@ class GradientBoostPredictor:
         
         self.device = self.lgbm_config.get('device', 'cpu')
         if self.device == 'auto':
-            try:
-                ds = lgb.Dataset(np.array([[1, 2], [3, 4]]), label=np.array([1, 2]))
-                p = {'device_type': 'gpu', 'verbose': -1}
-                lgb.train(p, ds, num_boost_round=1)
-                self.device = 'gpu'
-            except Exception:
-                self.device = 'cpu'
+            # Testing GPU with lgb.train can cause a hard crash on standard Windows builds.
+            # Default to cpu if auto.
+            self.device = 'cpu'
                 
     def train(self, train_df: pd.DataFrame, val_df: pd.DataFrame) -> None:
         """

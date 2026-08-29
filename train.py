@@ -194,51 +194,79 @@ def main():
     ensemble.set_models(classical, lgbm, gru)
 
     # Collect validation predictions for a sample of val rows
-    val_preds_list = []
     val_sample = val_df.groupby(["person_id", "event_id"]).last().reset_index()
     if len(val_sample) > 2000:
         val_sample = val_sample.sample(2000, random_state=42)
 
-    from tqdm import tqdm
-    for _, row in tqdm(val_sample.iterrows(), total=len(val_sample), desc="Collecting Val Preds"):
-        pid = row["person_id"]
-        eid = row["event_id"]
-        actual = row["best"]
-
-        person_hist = train_df[
-            (train_df["person_id"] == pid) & (train_df["event_id"] == eid)
-        ].sort_values("competition_date")
-        if len(person_hist) < 3:
-            continue
-
-        c_pred = classical.fit_predict(person_hist)
-        c_val = c_pred.get("predicted_best")
-
-        feats = fe.build_features(person_hist)
-        l_val = None
-        if not feats.empty and lgbm.model_best:
-            l_res = lgbm.predict(feats.tail(1))
-            l_val = l_res["lgbm_predicted_best"].iloc[0]
-
-        g_val = None
+    # Pre-filter training history for only the people in val_sample
+    pid_eid_set = set(zip(val_sample['person_id'], val_sample['event_id']))
+    
+    # 1. Classical Batch Prediction
+    # We pass the relevant histories to batch_predict
+    histories_for_val = train_df[
+        train_df[['person_id', 'event_id']].apply(tuple, axis=1).isin(pid_eid_set)
+    ]
+    # Keep only those with at least 3 comps
+    group_sizes = histories_for_val.groupby(['person_id', 'event_id']).size()
+    valid_groups = group_sizes[group_sizes >= 3].index
+    histories_for_val = histories_for_val[histories_for_val[['person_id', 'event_id']].apply(tuple, axis=1).isin(valid_groups)]
+    
+    val_preds_list = []
+    
+    if not histories_for_val.empty:
+        # Classical
+        logger.info("Batch predicting classical models for validation...")
+        c_preds_df = classical.batch_predict(histories_for_val)
+        c_preds_map = c_preds_df.set_index(['person_id', 'event_id'])['predicted_best'].to_dict() if not c_preds_df.empty else {}
+        
+        # LGBM
+        logger.info("Batch predicting LGBM models for validation...")
+        lgbm_preds_map = {}
+        if lgbm.model_best:
+            # Rebuild features for just the histories we need
+            feats = fe.build_features(histories_for_val)
+            if not feats.empty:
+                last_feats = feats.groupby(['person_id', 'event_id']).tail(1).copy()
+                l_res = lgbm.predict(last_feats)
+                last_feats['lgbm_predicted'] = l_res['lgbm_predicted_best'].values
+                lgbm_preds_map = last_feats.set_index(['person_id', 'event_id'])['lgbm_predicted'].to_dict()
+                
+        # GRU
+        logger.info("Batch predicting GRU models for validation...")
+        gru_preds_map = {}
         if gru:
-            seq = []
-            prev = None
-            for _, r in person_hist.iterrows():
-                d = r["competition_date"]
-                gap = (d - prev).days if prev is not None else 0
-                seq.append((float(r["best"]), float(gap)))
-                prev = d
-            g_res = gru.predict(seq, eid)
-            if g_res:
-                g_val = g_res.get("gru_predicted_best")
-
-        val_preds_list.append({
-            "actual_best": actual,
-            "classical_predicted": c_val,
-            "lgbm_predicted": l_val,
-            "gru_predicted": g_val,
-        })
+            for eid, group in histories_for_val.groupby('event_id'):
+                seqs = []
+                pids = []
+                for pid, p_group in group.groupby('person_id'):
+                    p_group = p_group.sort_values('competition_date')
+                    seq = []
+                    prev = None
+                    for _, r in p_group.iterrows():
+                        d = r['competition_date']
+                        gap = (d - prev).days if prev is not None else 0
+                        seq.append((float(r['best']), float(gap)))
+                        prev = d
+                    seqs.append(seq)
+                    pids.append(pid)
+                    
+                if seqs:
+                    batch_preds = gru.predict_batch(seqs, eid)
+                    if batch_preds:
+                        for p, p_pred in zip(pids, batch_preds):
+                            gru_preds_map[(p, eid)] = p_pred
+                            
+        # Merge results
+        for _, row in val_sample.iterrows():
+            key = (row['person_id'], row['event_id'])
+            if key not in valid_groups:
+                continue
+            val_preds_list.append({
+                "actual_best": row['best'],
+                "classical_predicted": c_preds_map.get(key),
+                "lgbm_predicted": lgbm_preds_map.get(key),
+                "gru_predicted": gru_preds_map.get(key),
+            })
 
     if val_preds_list:
         val_preds_df = pd.DataFrame(val_preds_list)

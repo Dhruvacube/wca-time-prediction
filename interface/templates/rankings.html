@@ -46,12 +46,12 @@
         <tbody>
             {% for pred in predictions %}
             <tr>
-                <td>{{ pred.rank }}</td>
-                <td>{{ pred.name }}</td>
-                <td>{{ pred.country }}</td>
-                <td>{{ pred.predicted_time | format_time }}</td>
+                <td>{{ pred.predicted_rank }}</td>
+                <td><a href="{{ url_for('competitor_profile', wca_id=pred.person_id) }}">{{ pred.person_name }}</a></td>
+                <td>{{ pred.country_id }}</td>
+                <td>{{ pred.predicted_best | format_time }}</td>
                 <td>{{ pred.current_rank }}</td>
-                <td>{{ pred.confidence_range }}</td>
+                <td>{{ pred.confidence_lower | format_time }} - {{ pred.confidence_upper | format_time }}</td>
             </tr>
             {% endfor %}
         </tbody>

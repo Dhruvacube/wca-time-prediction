@@ -10,16 +10,25 @@ class ProfileAnalyzer:
     """
     Analyzes competitor profiles and generates insights.
     """
-    def __init__(self, ensemble, db_connection):
+    def __init__(self, ensemble, data_loader):
         self.ensemble = ensemble
-        self.db = db_connection
+        self.data_loader = data_loader
         
     def analyze(self, person_id: str) -> dict:
         """
         Full profile analysis for a person.
         """
         query = f"SELECT * FROM model_sequences WHERE person_id = '{person_id}' ORDER BY competition_date"
-        df = self.db.execute(query).df()
+        db = self.data_loader.get_db_connection()
+        try:
+            df = db.execute(query).df()
+            ranks_query = f"SELECT event_id, world_rank, country_rank FROM ranks_single WHERE person_id = '{person_id}'"
+            try:
+                ranks_df = db.execute(ranks_query).df()
+            except Exception:
+                ranks_df = pd.DataFrame()
+        finally:
+            db.close()
         
         if df.empty:
             return {}
@@ -29,7 +38,7 @@ class ProfileAnalyzer:
         
         profile = {
             'person': {'id': person_id, 'name': person_name, 'country': country_id},
-            'events': {}
+            'events': []
         }
         
         from .features import FeatureEngineer
@@ -61,18 +70,40 @@ class ProfileAnalyzer:
             
             history = []
             for _, r in event_df.iterrows():
+                # Format date nicely
+                date_str = str(r['competition_date']).split(' ')[0]
                 history.append({
-                    'date': str(r['competition_date']),
+                    'date': date_str,
+                    'competition': r.get('competition_id', 'Unknown'),
                     'best': float(r['best']),
                     'average': float(r['average'])
                 })
                 
+            pred_dict = {'best': None, 'lower': None, 'upper': None}
+            if pred and 'predicted_best' in pred:
+                pred_dict = {
+                    'best': pred['predicted_best'],
+                    'lower': pred.get('confidence_lower'),
+                    'upper': pred.get('confidence_upper')
+                }
+                
+            world_rank = 0
+            country_rank = 0
+            if not ranks_df.empty:
+                event_ranks = ranks_df[ranks_df['event_id'] == event_id]
+                if not event_ranks.empty:
+                    world_rank = int(event_ranks.iloc[0]['world_rank'])
+                    country_rank = int(event_ranks.iloc[0]['country_rank'])
+
             event_profile = {
+                'name': event_id, # Can be enhanced to full name later
                 'history': history,
-                'prediction': pred if pred else {},
+                'prediction': pred_dict,
                 'trajectory': trajectory,
+                'trajectory_symbol': '📈' if trajectory == 'improving' else '📉' if trajectory == 'declining' else '➖',
+                'trajectory_text': trajectory.capitalize(),
                 'trajectory_slope': float(slope),
-                'current_rank': {'world': 0, 'country': 0},
+                'current_rank': {'world': world_rank, 'country': country_rank},
                 'milestones': []
             }
             
@@ -84,6 +115,6 @@ class ProfileAnalyzer:
                         'estimated_date': 'Next competition'
                     })
                     
-            profile['events'][event_id] = event_profile
+            profile['events'].append(event_profile)
             
         return profile

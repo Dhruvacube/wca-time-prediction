@@ -95,13 +95,16 @@ class EnsemblePredictor:
         # Calculate confidence intervals (heuristic spread)
         vals = list(active_models.values())
         spread = max(vals) - min(vals) if len(vals) > 1 else final_best * 0.1
-        margin = max(spread, final_best * 0.05)
+        margin = min(max(spread, final_best * 0.05), final_best * 0.25)
+        
+        lower_bound = max(float(final_best - margin), 1.0)
+        upper_bound = float(final_best + margin)
         
         return {
             'predicted_best': float(final_best),
             'predicted_average': 0.0, 
-            'confidence_lower': float(final_best - margin),
-            'confidence_upper': float(final_best + margin),
+            'confidence_lower': lower_bound,
+            'confidence_upper': upper_bound,
             'model_contributions': {k: float(adj_weights[k]) for k in active_models.keys()}
         }
         

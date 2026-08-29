@@ -29,15 +29,20 @@
 
 {% if profile %}
 <div class="section-eyebrow olive" style="margin-top: 30px;">
-    {{ profile.name }} | {{ profile.country }} | {{ profile.wca_id }}
+    {{ profile.person.name }} | {{ profile.person.country }} | {{ profile.person.id }}
 </div>
 
 {% for event in profile.events %}
 <div class="ribbon-card ribbon-card--sky">
     <div class="ribbon-card-title">{{ event.name }}</div>
     <div class="ribbon-card-body">
-        <p><strong>Trajectory:</strong> {{ event.trajectory_symbol }} {{ event.trajectory_text }} (Slope: {{ event.trajectory_slope }})</p>
-        <p><strong>Predicted Next Best:</strong> {{ event.prediction.best | format_time }} (Range: {{ event.prediction.range }})</p>
+        <p><strong>Trajectory:</strong> {{ event.trajectory_symbol }} {{ event.trajectory_text }} (Slope: {{ "%.2f"|format(event.trajectory_slope) }})</p>
+        <p><strong>Predicted Next Best:</strong> 
+            {{ event.prediction.best | format_time }} 
+            {% if event.prediction.best != None %}
+            (Range: {{ event.prediction.lower | format_time }} - {{ event.prediction.upper | format_time }})
+            {% endif %}
+        </p>
         <p><strong>Current World Rank:</strong> {{ event.current_rank.world }} | <strong>Country Rank:</strong> {{ event.current_rank.country }}</p>
         
         {% if event.milestones %}

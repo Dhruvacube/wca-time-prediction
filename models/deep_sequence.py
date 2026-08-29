@@ -154,6 +154,42 @@ class SequencePredictor:
             'gru_predicted_best': float(pred_best),
             'confidence': 0.8
         }
+
+    def predict_batch(self, sequences_list: list, event_id: str) -> list | None:
+        """
+        Predicts next time for a list of sequences simultaneously.
+        """
+        if event_id not in self.models or event_id not in self.norm_params:
+            return None
+            
+        model = self.models[event_id]
+        model.eval()
+        params = self.norm_params[event_id]
+        
+        batch_tensors = []
+        for person_sequence in sequences_list:
+            norm_seq = [((t - params['mean']) / params['std'], gap) for t, gap in person_sequence]
+            if len(norm_seq) > self.sequence_length:
+                norm_seq = norm_seq[-self.sequence_length:]
+                
+            pad_len = self.sequence_length - len(norm_seq)
+            if pad_len > 0:
+                norm_seq = [(0.0, 0.0)] * pad_len + norm_seq
+            batch_tensors.append(norm_seq)
+            
+        input_tensor = torch.tensor(batch_tensors, dtype=torch.float32).to(self.device)
+        
+        with torch.no_grad():
+            outputs = model(input_tensor)
+            
+        # outputs shape will be [batch_size]
+        if outputs.dim() == 0:
+            outputs = outputs.unsqueeze(0)
+            
+        preds_norm = outputs.cpu().numpy()
+        preds_best = (preds_norm * params['std']) + params['mean']
+        
+        return preds_best.tolist()
         
     def save(self, path: Path) -> None:
         """Save models and norm params."""

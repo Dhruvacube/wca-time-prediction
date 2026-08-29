@@ -23,10 +23,11 @@
         <div class="ribbon-card ribbon-card--{{ colors[loop.index0 % colors|length] }}">
             <div class="ribbon-card-title">{{ event.name }}</div>
             <div class="ribbon-card-body">
-                {% if event.prediction %}
-                <p><strong>Predicted #1:</strong> {{ event.prediction.name }}</p>
-                <p><strong>Predicted Time:</strong> {{ event.prediction.time | format_time }}</p>
-                <p><strong>Confidence:</strong> {{ event.prediction.confidence }}%</p>
+                {% set top = predictions.get(event.id, []) if predictions else [] %}
+                {% if top|length > 0 %}
+                <p><strong>Predicted #1:</strong> <a href="{{ url_for('competitor_profile', wca_id=top[0].person_id) }}">{{ top[0].person_name }}</a></p>
+                <p><strong>Predicted Time:</strong> {{ top[0].predicted_best | format_time }}</p>
+                <p><strong>Country:</strong> {{ top[0].country_id }}</p>
                 {% else %}
                 <p>Predictions not available for this event yet.</p>
                 {% endif %}

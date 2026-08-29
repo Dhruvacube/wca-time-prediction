@@ -79,9 +79,17 @@ def main():
     port = config.get("interface", {}).get("port", 5000)
     debug = config.get("interface", {}).get("debug", False)
 
-    logger.info("Starting server at http://%s:%d", host, port)
-    app.run(host=host, port=port, debug=debug)
-
+    if debug:
+        logger.info("Starting development server at http://%s:%d", host, port)
+        app.run(host=host, port=port, debug=True)
+    else:
+        try:
+            from waitress import serve
+            logger.info("Starting Waitress production server at http://%s:%d (handles async/concurrent requests)", host, port)
+            serve(app, host=host, port=port, threads=8)
+        except ImportError:
+            logger.warning("Waitress not installed. Falling back to Flask dev server at http://%s:%d", host, port)
+            app.run(host=host, port=port, debug=False)
 
 if __name__ == "__main__":
     main()

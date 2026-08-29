@@ -76,15 +76,14 @@ def create_app(
     app.ranking_predictor = None
     app.profile_analyzer = None
 
-    # If we have an ensemble + a db connection, build the higher-level predictors
+    # If we have an ensemble + a data_loader, build the higher-level predictors
     if app.ensemble and data_loader:
         try:
             from models.ranking_predictor import RankingPredictor
             from models.profile_analyzer import ProfileAnalyzer
 
-            db = data_loader.get_db_connection()
-            app.ranking_predictor = RankingPredictor(app.ensemble, db)
-            app.profile_analyzer = ProfileAnalyzer(app.ensemble, db)
+            app.ranking_predictor = RankingPredictor(app.ensemble, data_loader)
+            app.profile_analyzer = ProfileAnalyzer(app.ensemble, data_loader)
         except Exception as e:
             logger.warning("Could not initialize ranking/profile predictors: %s", e)
 
@@ -128,8 +127,7 @@ def create_app(
         try:
             from data.person_lookup import PersonLookup
 
-            db = data_loader.get_db_connection()
-            app._person_lookup = PersonLookup(db, config or {})
+            app._person_lookup = PersonLookup(data_loader, config or {})
         except Exception as e:
             logger.warning("Could not initialize PersonLookup: %s", e)
 
@@ -358,32 +356,49 @@ def _basic_profile(person_lookup, wca_id: str) -> Optional[Dict]:
             return None
 
         person = person_lookup.lookup_local(wca_id)
+        ranks_df = person_lookup.get_person_ranks(wca_id)
+        
         profile = {
             "person": {
                 "id": wca_id,
                 "name": person.get("person_name", wca_id) if person else wca_id,
                 "country": person.get("country_id", "") if person else "",
             },
-            "events": {},
+            "events": [],
         }
 
         for event_id, edf in results_df.groupby("event_id"):
             edf = edf.sort_values("competition_date")
             history = []
             for _, row in edf.iterrows():
+                date_str = str(row["competition_date"]).split(' ')[0]
                 history.append({
-                    "date": str(row["competition_date"]),
+                    "date": date_str,
+                    "competition": row.get("competition_id", "Unknown"),
                     "best": int(row["best"]),
                     "average": int(row["average"]),
                 })
-            profile["events"][event_id] = {
+                
+            world_rank = 0
+            country_rank = 0
+            if not ranks_df.empty:
+                event_ranks = ranks_df[ranks_df['event_id'] == event_id]
+                if not event_ranks.empty:
+                    world_rank = int(event_ranks.iloc[0]['world_rank'])
+                    country_rank = int(event_ranks.iloc[0]['country_rank'])
+                
+            event_profile = {
+                "name": event_id,
                 "history": history,
-                "prediction": {},
+                "prediction": {"best": None, "lower": None, "upper": None},
                 "trajectory": "unknown",
+                "trajectory_symbol": "➖",
+                "trajectory_text": "Unknown",
                 "trajectory_slope": 0.0,
-                "current_rank": {"world": 0, "country": 0},
+                "current_rank": {"world": world_rank, "country": country_rank},
                 "milestones": [],
             }
+            profile["events"].append(event_profile)
 
         return profile
     except Exception as e:

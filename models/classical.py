@@ -105,14 +105,76 @@ class ClassicalForecaster:
 
     def batch_predict(self, model_sequences_df: pd.DataFrame) -> pd.DataFrame:
         """
-        Runs fit_predict for each person/event group.
+        Runs StatsForecast in bulk for all person/event groups.
         """
-        results = []
-        for (person_id, event_id), group in model_sequences_df.groupby(['person_id', 'event_id']):
-            group = group.sort_values('competition_date')
-            preds = self.fit_predict(group)
-            preds['person_id'] = person_id
-            preds['event_id'] = event_id
-            results.append(preds)
+        if model_sequences_df.empty or StatsForecast is None:
+            return pd.DataFrame()
             
+        # Filter groups with enough data for ARIMA
+        grouped = model_sequences_df.groupby(['person_id', 'event_id'])
+        counts = grouped.size()
+        valid_groups = counts[counts >= self.min_results].index
+        
+        # Those with not enough data will get EMA
+        results = []
+        for (pid, eid), group in grouped:
+            if (pid, eid) not in valid_groups:
+                pred_best = self._ema_fallback(group['best'])
+                pred_avg = 0.0
+                if 'average' in group.columns and (group['average'] > 0).any():
+                    pred_avg = self._ema_fallback(group['average'])
+                results.append({
+                    'person_id': pid,
+                    'event_id': eid,
+                    'predicted_best': float(pred_best),
+                    'predicted_avg': float(pred_avg)
+                })
+                
+        # Build bulk dataframe for StatsForecast
+        valid_df = model_sequences_df.set_index(['person_id', 'event_id']).loc[valid_groups].reset_index()
+        if not valid_df.empty:
+            sf_df = pd.DataFrame({
+                'unique_id': valid_df['person_id'] + '_' + valid_df['event_id'],
+                'ds': pd.to_datetime(valid_df['competition_date']),
+                'y': valid_df['best']
+            })
+            
+            try:
+                models = [AutoARIMA(), AutoETS()]
+                sf = StatsForecast(models=models, freq='D', n_jobs=-1)
+                sf.fit(sf_df)
+                preds = sf.predict(h=1)
+                
+                for _, row in preds.reset_index().iterrows():
+                    pid, eid = row['unique_id'].split('_')
+                    pred_arima = row['AutoARIMA']
+                    pred_ets = row['AutoETS']
+                    final_pred_best = (pred_arima + pred_ets) / 2
+                    
+                    # Avg fallback for valid groups
+                    group = grouped.get_group((pid, eid))
+                    pred_avg = 0.0
+                    if 'average' in group.columns and (group['average'] > 0).any():
+                        pred_avg = self._ema_fallback(group['average'])
+                        
+                    results.append({
+                        'person_id': pid,
+                        'event_id': eid,
+                        'predicted_best': float(final_pred_best),
+                        'predicted_avg': float(pred_avg)
+                    })
+            except Exception as e:
+                logger.warning(f"Bulk StatsForecast failed, falling back to EMA: {e}")
+                for (pid, eid), group in valid_df.groupby(['person_id', 'event_id']):
+                    pred_best = self._ema_fallback(group['best'])
+                    pred_avg = 0.0
+                    if 'average' in group.columns and (group['average'] > 0).any():
+                        pred_avg = self._ema_fallback(group['average'])
+                    results.append({
+                        'person_id': pid,
+                        'event_id': eid,
+                        'predicted_best': float(pred_best),
+                        'predicted_avg': float(pred_avg)
+                    })
+                    
         return pd.DataFrame(results)

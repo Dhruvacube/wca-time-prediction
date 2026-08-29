@@ -18,14 +18,13 @@ class PersonLookup:
     via the WCA API, and to fetch their historical results.
     """
 
-    def __init__(self, db_connection: duckdb.DuckDBPyConnection, config: Dict[str, Any]) -> None:
+    def __init__(self, data_loader, config: Dict[str, Any]) -> None:
         """
         Args:
-            db_connection: DuckDB connection (must have ``persons`` and
-                           ``model_sequences`` tables).
+            data_loader: WCADataLoader instance for db connections.
             config: Configuration dictionary.
         """
-        self.conn = db_connection
+        self.data_loader = data_loader
         self.config = config
         self.api_person_url = config.get("data", {}).get(
             "api_person_url",
@@ -81,18 +80,22 @@ class PersonLookup:
             or None if not found.
         """
         try:
-            df = self.conn.execute(
-                """
-                SELECT DISTINCT person_id, person_name, country_id
-                FROM model_sequences
-                WHERE person_id = ?
-                LIMIT 1
-                """,
-                [wca_id],
-            ).df()
-            if not df.empty:
-                return df.iloc[0].to_dict()
-            return None
+            db = self.data_loader.get_db_connection()
+            try:
+                df = db.execute(
+                    """
+                    SELECT DISTINCT person_id, person_name, country_id
+                    FROM model_sequences
+                    WHERE person_id = ?
+                    LIMIT 1
+                    """,
+                    [wca_id],
+                ).df()
+                if not df.empty:
+                    return df.iloc[0].to_dict()
+                return None
+            finally:
+                db.close()
         except Exception as e:
             logger.debug("Local lookup failed for %s: %s", wca_id, e)
             return None
@@ -136,14 +139,37 @@ class PersonLookup:
         Returns all ``model_sequences`` rows for this person, chronologically.
         """
         try:
-            return self.conn.execute(
-                """
-                SELECT * FROM model_sequences
-                WHERE person_id = ?
-                ORDER BY event_id, competition_date ASC
-                """,
-                [wca_id],
-            ).df()
+            db = self.data_loader.get_db_connection()
+            try:
+                return db.execute(
+                    """
+                    SELECT * FROM model_sequences
+                    WHERE person_id = ?
+                    ORDER BY event_id, competition_date ASC
+                    """,
+                    [wca_id],
+                ).df()
+            finally:
+                db.close()
+        except Exception:
+            return pd.DataFrame()
+
+    def get_person_ranks(self, wca_id: str) -> pd.DataFrame:
+        """
+        Returns all ``ranks_single`` rows for this person.
+        """
+        try:
+            db = self.data_loader.get_db_connection()
+            try:
+                return db.execute(
+                    """
+                    SELECT event_id, world_rank, country_rank FROM ranks_single
+                    WHERE person_id = ?
+                    """,
+                    [wca_id],
+                ).df()
+            finally:
+                db.close()
         except Exception:
             return pd.DataFrame()
 
