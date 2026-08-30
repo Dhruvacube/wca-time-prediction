@@ -7,6 +7,38 @@
     Predict future speedcubing performance using machine learning. Analyze rankings, find future champions, and track competitor trajectories.
 </div>
 
+{% if models_missing %}
+<div class="section-eyebrow salmon" style="margin-top: 1.5rem;">ATTENTION</div>
+<div class="cta-block-red" style="background-color: #ffcccc; color: #990000; display: flex; justify-content: space-between; align-items: center;">
+    <span><strong>No models loaded.</strong> The system requires trained models for predictions. You can either train them yourself or download the pre-trained models from Hugging Face Hub.</span>
+    <button id="download-models-btn" class="btn-primary" style="margin-left: 1rem; cursor: pointer;">DOWNLOAD MODELS</button>
+</div>
+<script>
+document.getElementById("download-models-btn").addEventListener("click", function() {
+    var btn = this;
+    btn.disabled = true;
+    btn.innerText = "DOWNLOADING... (THIS MAY TAKE A MINUTE)";
+    fetch("{{ url_for('download_models') }}", { method: "POST" })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === "success") {
+                alert("Models downloaded successfully!");
+                window.location.reload();
+            } else {
+                alert("Error: " + data.message);
+                btn.disabled = false;
+                btn.innerText = "DOWNLOAD MODELS";
+            }
+        })
+        .catch(err => {
+            alert("Network error: " + err);
+            btn.disabled = false;
+            btn.innerText = "DOWNLOAD MODELS";
+        });
+});
+</script>
+{% endif %}
+
 <div class="grid-container">
     <div class="grid-item">
         <div class="ribbon-card ribbon-card--periwinkle">

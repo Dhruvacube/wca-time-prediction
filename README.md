@@ -36,6 +36,7 @@ python train.py --ingest-only
 ```
 
 ### Train Models
+If you wish to train the models yourself:
 ```bash
 # Full training (may take 1-2 hours on CPU)
 python train.py
@@ -49,6 +50,14 @@ python train.py --event 333
 # Force CPU training
 python train.py --cpu-only
 ```
+
+### Download Pre-trained Models
+If you don't want to train the models from scratch, you can easily download the pre-trained weights from Hugging Face:
+```bash
+# Start the web app and automatically download models if missing
+python run.py --download-model
+```
+Alternatively, you can start the app without the flag (`python run.py`) and click the "Download Models" button on the web interface homepage.
 
 ### Run the Web App
 ```bash

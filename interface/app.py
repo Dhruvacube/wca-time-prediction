@@ -137,7 +137,28 @@ def create_app(
 
     @app.route("/")
     def home():
-        return render_template("home.html", data_date=app.config["DATA_DATE"])
+        models_missing = app.models is None
+        return render_template("home.html", data_date=app.config["DATA_DATE"], models_missing=models_missing)
+
+    @app.route("/api/download-models", methods=["POST"])
+    def download_models():
+        if app.model_store:
+            try:
+                snapshot = app.model_store.download_from_huggingface()
+                if snapshot:
+                    app.models = app.model_store.load_all(snapshot)
+                    app.ensemble = app.models.get("ensemble") if app.models else None
+                    if app.ensemble and app.data_loader:
+                        from models.ranking_predictor import RankingPredictor
+                        from models.profile_analyzer import ProfileAnalyzer
+                        app.ranking_predictor = RankingPredictor(app.ensemble, app.data_loader)
+                        app.profile_analyzer = ProfileAnalyzer(app.ensemble, app.data_loader)
+                    return jsonify({"status": "success", "snapshot": snapshot})
+                else:
+                    return jsonify({"status": "error", "message": "Failed to download models"}), 500
+            except Exception as e:
+                return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": "Model store not available"}), 500
 
     # ── Rankings ─────────────────────────────────────────────────────────
 

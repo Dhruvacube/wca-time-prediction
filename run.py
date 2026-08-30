@@ -8,6 +8,7 @@ Usage:
 import sys
 import logging
 from pathlib import Path
+import argparse
 
 import yaml
 
@@ -31,6 +32,10 @@ def load_config() -> dict:
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Launch WCA Time Prediction App")
+    parser.add_argument("--download-model", action="store_true", help="Download the pre-trained model from Hugging Face before starting")
+    args = parser.parse_args()
+
     config = load_config()
 
     # ── 1. Initialize data layer ─────────────────────────────────────────
@@ -51,6 +56,10 @@ def main():
     from models.model_store import ModelStore
 
     store = ModelStore(config)
+    
+    if args.download_model:
+        store.download_from_huggingface()
+        
     models = store.load_all()
 
     if models:

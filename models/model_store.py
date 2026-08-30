@@ -93,3 +93,22 @@ class ModelStore:
         if not snapshots:
             return None
         return snapshots[-1]
+
+    def download_from_huggingface(self, repo_id: str = "dhruvashaw/wca-predictions", snapshot_name: str = "hf_download"):
+        """Downloads the pretrained model from Hugging Face hub."""
+        try:
+            from huggingface_hub import snapshot_download
+        except ImportError:
+            logger.error("huggingface_hub is not installed. Please install it with 'pip install huggingface_hub'.")
+            return None
+            
+        logger.info(f"Downloading models from Hugging Face Hub: {repo_id}...")
+        snap_dir = self.get_model_dir(snapshot_name)
+        
+        try:
+            snapshot_download(repo_id=repo_id, local_dir=snap_dir, local_dir_use_symlinks=False)
+            logger.info(f"Successfully downloaded models to {snap_dir}")
+            return snapshot_name
+        except Exception as e:
+            logger.error(f"Failed to download from Hugging Face: {e}")
+            return None
